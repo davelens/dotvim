@@ -10,6 +10,21 @@ local function is_git_project()
   return vim.fn.isdirectory(vim.fn.getcwd() .. '/.git') == 1
 end
 
+local function is_github_project()
+  return vim.fn.system('git remote get-url origin'):find('github.com', 1, true)
+    ~= nil
+end
+
+-- Formats `fj pr search` output like `utility github prs`: 4 PRs, titles cut at 58 chars.
+local forgejo_prs_cmd = [[fj pr search | awk '
+  NR == 1 || NR > 5 { next }
+  {
+    i = index($0, ": "); num = substr($0, 1, i - 1); title = substr($0, i + 2); author = ""
+    if (match(title, / \(by [^)]*\)$/)) { author = substr(title, RSTART + 5, RLENGTH - 6); title = substr(title, 1, RSTART - 1) }
+    printf "%s (%s)\n%s\n\n", num, author, (length(title) > 58 ? substr(title, 1, 55) "..." : title)
+  }
+  END { if (NR <= 1) print "No pull requests are open." }']]
+
 local function project_name()
   if long_project_name() then
     local cwd = vim.fn.getcwd()
@@ -114,11 +129,15 @@ return {
 
         {
           icon = ' ', title = "Pull requests\n ",
-          indent = 1, height = 3,
-          cmd = padded_cmd('git prs -n', 3),
+          indent = 1, height = is_github_project() and 3 or 11,
+          cmd = is_github_project() and padded_cmd('git prs -n', 3) or padded_cmd(forgejo_prs_cmd, 11),
           enabled = big_viewport() and is_git_project(),
           key = 'p', action = function()
-            Snacks.picker.gh_pr()
+            if is_github_project() then
+              Snacks.picker.gh_pr()
+            else
+              vim.system({ 'fj', 'pr', 'browse' })
+            end
           end,
         },
 
@@ -126,7 +145,7 @@ return {
           icon = ' ', title = "Notifications\n ",
           indent = 1, height = 11,
           cmd = padded_cmd('git notifications', 11),
-          enabled = big_viewport() and is_git_project(),
+          enabled = big_viewport() and is_git_project() and is_github_project(),
           key = 'm', action = function()
             vim.ui.open(
               string.format(
