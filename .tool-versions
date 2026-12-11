@@ -1,6 +1,5 @@
-lua-language-server 3.19.1
+lua-language-server latest
 asdf:mise-plugins/mise-luaJIT ref:v2.1
-neovim              0.12.5
-ruby                latest
-shfmt               3.13.1
-stylua              2.5.2
+neovim              0.13.0
+shfmt               latest
+stylua              latest
